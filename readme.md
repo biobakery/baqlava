@@ -45,14 +45,15 @@ pip install .
 ```
 #### Test the BAQLaVa install:
 
-Before continuing, we will test the install of BAQLaVa is functional with a small demo database and demo data provided with the install:
+The demo input and small demo databases are installed with BAQLaVa (in the `examples` folder of the installed package). Before continuing, test that the install is functional with:
 ```
-baqlava -i examples/demo.fq -o <PATH/TO/OUTPUT> --nucdb examples/BAQLaVa.V0.5.nucleotide/ --protdb examples/BAQLaVa.V0.5.protein/
+BAQLAVA_EXAMPLES=$(python -c "import baqlava, os; print(os.path.join(os.path.dirname(baqlava.__file__), 'examples'))")
+baqlava -i $BAQLAVA_EXAMPLES/demo.fq -o <PATH/TO/OUTPUT> --nucdb $BAQLAVA_EXAMPLES/BAQLaVa.V0.5.nucleotide/ --protdb $BAQLAVA_EXAMPLES/BAQLaVa.V0.5.protein/ --bypass-bacterial-depletion
 ```
-In the test run, we specify the demo databases to be supplied rather than full BAQLaVa databases. 
+In the test run, we specify the demo databases to be supplied rather than full BAQLaVa databases, and skip bacterial depletion so that no MetaPhlAn or ChocoPhlAn database is needed. From the cloned repository, the same files are also in `examples/`.
 
 ### Step 1, Option 2: Install Using PyPi
-This option requires the demo data to be downloaded directly if you want to test your installation before moving on to download the full BAQLaVa databases. 
+The demo input and demo databases are installed with the package, so you can test your installation before moving on to download the full BAQLaVa databases.
 ```
 pip install baqlava
 ```  
@@ -61,21 +62,9 @@ Please use `--user` flag if you do not have permission to install the tools as a
 ```
 pip install baqlava --user
 ```
-#### Download Demo Databases & Test the BAQLaVa Install:
+#### Test the BAQLaVa Install:
 
-Download the small demo data & databases:
-
-Demo Input File: https://github.com/biobakery/baqlava/blob/master/examples/demo.fq
-
-Nucleotide Demo DB: https://github.com/biobakery/baqlava/tree/master/examples/BAQLaVa.V0.5.nucleotide
-
-Protein Demo DB: https://github.com/biobakery/baqlava/tree/master/examples/BAQLaVa.V0.5.protein
-
-Test the BAQLaVa install:
-```
-baqlava -i <PATH/TO/FILE>demo.fq -o <PATH/TO/OUTPUT> --nucdb /PATH/TO/BAQLaVa.V0.5.nucleotide/ --protdb /PATH/TO/BAQLaVa.V0.5.protein/
-```
-In the test run, we specify the demo databases to be supplied rather than full BAQLaVa databases.
+The demo files are installed with the package, so nothing needs to be downloaded to test the install. Run the same test as in Step 1, Option 1 above.
 
 The installation and demo/test run should take no longer than a couple minutes, as these are designed to be quick tests.
 
