@@ -98,6 +98,8 @@ Download and install the required BAQLaVa databases with:
 ```
 baqlava_database --download database baqlava-db /path/to/install_database
 ```
+This also updates the BAQLaVa config file (`baqlava/configs/baqlava.cfg` in the install) so that `nucleotide_db` and `translated_db` point to the downloaded databases, and BAQLaVa uses them by default. Add `--update-config no` to leave the config file unchanged. If the config file is not writable (e.g. a shared install), the download still completes and the `--nucdb` / `--protdb` options to use are printed instead.
+
 With this completed, your BAQLaVa install should be complete and you should be ready to process samples!
 
 
