@@ -176,7 +176,32 @@ workflow.add_argument(
     desc = "Provide translated search parameters to HUMAnN - to maintain parameter choice as validated in BAQLaVa even if HUMAnN parameters change.",
     default = config.get('features','humann_passthrough_parameters_translated'))
 
+workflow.add_argument(
+    name = "metaphlan-index",
+    desc = "MetaPhlAn database (index) for HUMAnN to use in the bacterial depletion step. HUMAnN 4 needs mpa_vOct22_CHOCOPhlAnSGB_202403. [default: " + config.get('features','metaphlan_index') + "]",
+    default = config.get('features','metaphlan_index'))
+
+workflow.add_argument(
+    name = "metaphlan-db",
+    desc = "Folder holding the MetaPhlAn database (MetaPhlAn --bowtie2db) for the bacterial depletion step. [default: the MetaPhlAn default folder]",
+    default = config.get('features','metaphlan_db'))
+
 args = workflow.parse_args()
+
+def resolve_install_path(path):
+    """
+    Return a relative path that does not exist in the current folder
+    from the BAQLaVa install folder if it exists there (e.g. examples/demo.fq)
+    """
+    if path and not os.path.isabs(path) and not os.path.exists(path):
+        install_path = os.path.join(lib_dir, path)
+        if os.path.exists(install_path):
+            return install_path
+    return path
+
+args.input = resolve_install_path(args.input)
+args.nucdb = resolve_install_path(args.nucdb)
+args.protdb = resolve_install_path(args.protdb)
 
 ############ settings based on provided args:
 
@@ -353,6 +378,23 @@ def main():
     # Record versions of BAQLaVa, its sub-tools, and the databases in use.
     log_versions(humann_version)
 
+    # warn if the demo databases installed with BAQLaVa are being used
+    demo_db_folder = os.path.join(lib_dir, "examples")
+    demo_dbs = [db for db in [args.nucdb, args.protdb]
+        if os.path.abspath(db).startswith(demo_db_folder + os.sep)]
+    if demo_dbs:
+        message = ("WARNING: Using the BAQLaVa demo databases (" + ", ".join(demo_dbs) + "). " +
+            "These are for testing the install only. To profile samples, download the full databases with: " +
+            "baqlava_database --download database baqlava-db <FOLDER>")
+        logger.warning(message)
+        print("\n" + message + "\n")
+
+    # MetaPhlAn database for HUMAnN to use in the bacterial depletion step
+    # (without --index, MetaPhlAn downloads its latest database, which HUMAnN 4 does not accept)
+    metaphlan_options = "-t rel_ab_w_read_stats --index " + args.metaphlan_index
+    if args.metaphlan_db != 'False':
+        metaphlan_options += " --bowtie2db " + os.path.abspath(args.metaphlan_db)
+
 
     ########### File processing module ###########
 
@@ -396,7 +438,7 @@ def main():
             tax_profile = os.path.abspath(args.taxonomic_profile)
 
         workflow.add_task(
-            "[py_exe] [bd_script] [depends[0]] [tempdir] [base] [threads] [len_adj] [targets[0]] [tax] [choco_db]",
+            "[py_exe] [bd_script] [depends[0]] [tempdir] [base] [threads] [len_adj] [targets[0]] [tax] [choco_db] '[mpa_opts]'",
             depends = depletion_depends,
             targets = [str(tempdir / f"{file_base}_processed.fa")],
             py_exe = sys.executable,
@@ -407,6 +449,7 @@ def main():
             len_adj = os.path.abspath(args.lengthadjust),
             tax = tax_profile,
             choco_db = os.path.abspath(args.chocophlan_db) if args.chocophlan_db else "NA",
+            mpa_opts = metaphlan_options,
             name = "Running HUMAnN to deplete bacterial reads from file")
 
         # save the bacterially depleted FASTA gzipped to save space

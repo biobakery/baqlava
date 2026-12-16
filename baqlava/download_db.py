@@ -18,6 +18,7 @@ except ImportError:
 import os
 import tarfile
 import time
+import difflib
 
 # try to import urllib.request.urlretrieve for python3
 try:
@@ -144,14 +145,16 @@ def find_database_folder(location, extensions):
             return root
     return None
 
-def update_config(config_file, section, settings):
+def update_config(config_file, section, settings, write=True):
     """
     Set the keys in one section of the config file to new values,
     keeping all other lines (including comments) as they are.
+    Return the lines before and after the change (written only if write is True).
     """
 
     with open(config_file) as file_handle:
         lines = file_handle.readlines()
+    original_lines = list(lines)
 
     current_section = None
     updated = set()
@@ -170,13 +173,40 @@ def update_config(config_file, section, settings):
         raise ValueError("Unable to find " + ", ".join(sorted(missing)) +
             " in section [" + section + "] of " + config_file)
 
-    with open(config_file, "w") as file_handle:
-        file_handle.writelines(lines)
+    if write:
+        with open(config_file, "w") as file_handle:
+            file_handle.writelines(lines)
 
-def update_database_config(location):
+    return original_lines, lines
+
+def ask_yes_no(question, default=True):
+    """
+    Ask a yes/no question on the terminal and return the answer.
+    Without a terminal (e.g. a batch job) return the default without asking.
+    """
+
+    if not sys.stdin.isatty():
+        return default
+    prompt = " [Y/n] " if default else " [y/N] "
+    while True:
+        try:
+            answer = input(question + prompt).strip().lower()
+        except EOFError:
+            return default
+        if not answer:
+            return default
+        if answer in ("y", "yes"):
+            return True
+        if answer in ("n", "no"):
+            return False
+        print("Please answer yes or no.")
+
+def update_database_config(location, ask=False):
     """
     Point the BAQLaVa config at the nucleotide (bowtie2) and
-    translated (DIAMOND) databases installed in location
+    translated (DIAMOND) databases installed in location.
+    If ask is set, ask on the terminal before changing the config file.
+    Print the changes made to the config file as a diff.
     """
 
     config_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "configs", "baqlava.cfg")
@@ -187,17 +217,34 @@ def update_database_config(location):
         sys.exit("CRITICAL ERROR: Unable to find the nucleotide (.bt2) and translated (.dmnd)" +
             " databases in " + location + " to update the config file.")
 
+    settings = {"nucleotide_db" : nucleotide_db, "translated_db" : translated_db}
+    use_options = ("To use these databases, run baqlava with:\n  --nucdb " +
+        nucleotide_db + " --protdb " + translated_db)
+
+    if ask:
+        print("\nThe BAQLaVa config file sets the databases BAQLaVa uses by default: " + config_file)
+        print("Downloaded databases:\n  nucleotide_db = " + nucleotide_db + "\n  translated_db = " + translated_db)
+        if not ask_yes_no("Update the BAQLaVa config file to use these databases?"):
+            print("BAQLaVa config file not changed.\n" + use_options)
+            return
+
     try:
-        update_config(config_file, "database",
-            {"nucleotide_db" : nucleotide_db, "translated_db" : translated_db})
+        original_lines, new_lines = update_config(config_file, "database", settings)
     except (EnvironmentError, ValueError) as error:
         print("WARNING: Unable to update the BAQLaVa config file " + config_file + " (" + str(error) + ")")
-        print("To use these databases, run baqlava with:\n  --nucdb " + nucleotide_db + " --protdb " + translated_db)
+        print(use_options)
         return
 
-    print("BAQLaVa config file updated: " + config_file)
-    print("  nucleotide_db = " + nucleotide_db)
-    print("  translated_db = " + translated_db)
+    diff = list(difflib.unified_diff(original_lines, new_lines,
+        fromfile=config_file + " (before)", tofile=config_file + " (after)"))
+    if diff:
+        print("BAQLaVa config file updated: " + config_file)
+        print("Changes to the config file:")
+        sys.stdout.writelines(diff)
+        if not diff[-1].endswith("\n"):
+            print()
+    else:
+        print("The BAQLaVa config file already uses these databases, no changes made: " + config_file)
 
 def parse_arguments(args):
     """
@@ -220,9 +267,10 @@ def parse_arguments(args):
         help="location (local or remote) to pull the database")
     parser.add_argument(
         "--update-config",
-        default="yes",
-        choices=["yes","no"],
-        help="update the BAQLaVa config file to use the downloaded databases\n[DEFAULT: yes]")
+        default="ask",
+        choices=["ask","yes","no"],
+        help="update the BAQLaVa config file to use the downloaded databases\n" +
+            "ask: ask after the download (without a terminal, e.g. in a batch job, update it)\n[DEFAULT: ask]")
 
     return parser.parse_args()
 
@@ -246,8 +294,8 @@ def main():
         
         install_location=download_database(database,build,location,args.database_location)
 
-        if args.update_config == "yes":
-            update_database_config(install_location)
+        if args.update_config != "no":
+            update_database_config(install_location, ask=(args.update_config == "ask"))
 
     if args.available or not args.download:
         # print the available databases

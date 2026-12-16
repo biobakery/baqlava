@@ -14,7 +14,7 @@ exits 0, unless the fallback itself cannot be written.
 
 Usage:
     run_bacterial_depletion.py <input> <tempdir> <file_base> <threads> \
-        <lengthadjust_script> <processed_target> [taxonomic_profile] [chocophlan_db]
+        <lengthadjust_script> <processed_target> [taxonomic_profile] [chocophlan_db] [metaphlan_options]
 """
 
 import os
@@ -58,6 +58,9 @@ def main():
     chocophlan_db = None
     if len(sys.argv) > 8 and sys.argv[8] not in ("", "NA", "False"):
         chocophlan_db = sys.argv[8]
+    metaphlan_options = None
+    if len(sys.argv) > 9 and sys.argv[9] not in ("", "NA", "False"):
+        metaphlan_options = sys.argv[9]
 
     unaligned = os.path.join(
         tempdir, file_base + "_humann_temp", file_base + "_bowtie2_unaligned.fa")
@@ -68,6 +71,8 @@ def main():
         humann_cmd += ["--taxonomic-profile", taxonomic_profile]
     if chocophlan_db:
         humann_cmd += ["--nucleotide-database", chocophlan_db]
+    if metaphlan_options:
+        humann_cmd += ["--metaphlan-options", metaphlan_options]
 
     depletion_ok = run(humann_cmd)
 
