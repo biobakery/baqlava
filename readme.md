@@ -6,7 +6,7 @@ Before opening a new issue here, please check the appropriate help channel on th
 
 For more in depth guidance on use, check out the BAQLaVa tutorial [here](https://github.com/biobakery/biobakery/wiki/BAQLaVa)! 
 
-## BAQLaVa User Manual v1.0
+## BAQLaVa User Manual v1.0.1
 
 Bioinformatic Application of Quantification and Labeling of Viral Taxonomy (BAQLaVa)
 
@@ -25,72 +25,97 @@ Bioinformatic Application of Quantification and Labeling of Viral Taxonomy (BAQL
 
 ## Requirements:
 
-- HUMAnN=3.9 ([User manual for installation instructions](https://github.com/biobakery/humann))
+- HUMAnN 3.9 ([User manual for installation instructions](https://github.com/biobakery/humann))
+- MetaPhlAn 4 with the `mpa_vJun23_CHOCOPhlAnSGB_202403` database (only for bacterial depletion, see Step 2b)
 - AnADAMA2>=0.10.0 ([User manual for installation instructions](https://github.com/biobakery/anadama2))
 - Python>=3.10
-  
-Please ensure that all tools are installed and HUMAnN is working properly before installing BAQLaVa. 
+
+The conda install below (Step 1, Option 1) installs all of these.
 
 ## Installation:
 
-For both methods outlined below, please first see the requirements section above and ensure that AnADAMA2, HUMAnN 3.9, and Python>=3.10 are installed and working properly before installing BAQLaVa.  
+Installing BAQLaVa takes three steps, plus an optional one:
 
+1. Install the software
+2. Install databases  
+   a. Demo databases, to test the install (installed with BAQLaVa, nothing to download)  
+   b. Full databases, to profile samples (and, optionally, for bacterial depletion)
+3. Run BAQLaVa
 
-### Step 1, Option 1: Install Using Github
-This option provides demo data directly downloaded to test your install with.
+### Step 1: Install the software
+
+#### Option 1: Install using conda (recommended)
+This installs BAQLaVa together with HUMAnN, MetaPhlAn and AnADAMA2:
+```
+conda create -n baqlava -c conda-forge -c bioconda -c biobakery baqlava
+conda activate baqlava
+```
+
+#### Option 2: Install using PyPI
+Make sure AnADAMA2, HUMAnN 3.9 and Python>=3.10 are installed and working first.
+```
+pip install baqlava
+```
+Please use `--user` flag if you do not have permission to install the tools as a root user.
+
+#### Option 3: Install from GitHub
+Make sure AnADAMA2, HUMAnN 3.9 and Python>=3.10 are installed and working first.
 ```
 git clone https://github.com/biobakery/baqlava.git
 cd baqlava/
 pip install .
 ```
-#### Test the BAQLaVa install:
 
-The demo input and small demo databases are installed with BAQLaVa (in the `examples` folder of the installed package). Before continuing, test that the install is functional with:
+### Step 2a: Test the install with the demo databases
+
+A demo input file and small demo databases are installed with BAQLaVa (in the `examples` folder of the install), and BAQLaVa uses the demo databases until the full databases are downloaded. Test that the install works with:
 ```
-BAQLAVA_EXAMPLES=$(python -c "import baqlava, os; print(os.path.join(os.path.dirname(baqlava.__file__), 'examples'))")
-baqlava -i $BAQLAVA_EXAMPLES/demo.fq -o <PATH/TO/OUTPUT> --nucdb $BAQLAVA_EXAMPLES/BAQLaVa.V0.5.nucleotide/ --protdb $BAQLAVA_EXAMPLES/BAQLaVa.V0.5.protein/ --bypass-bacterial-depletion
+baqlava -i examples/demo.fq -o demo_output --bypass-bacterial-depletion
 ```
-In the test run, we specify the demo databases to be supplied rather than full BAQLaVa databases, and skip bacterial depletion so that no MetaPhlAn or ChocoPhlAn database is needed. From the cloned repository, the same files are also in `examples/`.
+`examples/demo.fq` is found in the BAQLaVa install, so this command works from any folder. Bacterial depletion is skipped, so no MetaPhlAn or ChocoPhlAn database is needed. The test should take no longer than a couple of minutes.
 
-### Step 1, Option 2: Install Using PyPi
-The demo input and demo databases are installed with the package, so you can test your installation before moving on to download the full BAQLaVa databases.
+After the full databases are downloaded (Step 2b), the demo databases can still be used to test the install by naming them:
 ```
-pip install baqlava
-```  
-
-Please use `--user` flag if you do not have permission to install the tools as a root user.
+baqlava -i examples/demo.fq -o demo_output --nucdb examples/BAQLaVa.V0.5.nucleotide/ --protdb examples/BAQLaVa.V0.5.protein/ --bypass-bacterial-depletion
 ```
-pip install baqlava --user
-```
-#### Test the BAQLaVa Install:
+BAQLaVa prints a warning whenever it runs with the demo databases. They are for testing the install only, not for profiling samples.
 
-The demo files are installed with the package, so nothing needs to be downloaded to test the install. Run the same test as in Step 1, Option 1 above.
+### Step 2b: Download the full databases
 
-The installation and demo/test run should take no longer than a couple minutes, as these are designed to be quick tests.
+#### BAQLaVa databases (required)
 
-
-### Step 2: Download Full BAQLaVa Databases:
-
-Installing BAQLaVa from above will deliver a functional version of BAQLaVa with access to small demo databases only. In order to run BAQLaVa, download and install the full databases. The instructions to do so are below, and will also be shown at the end of the install as a banner message upon setup completion. 
-
-BAQLaVa requires two input databases: (`Total size ~1.9GB`)
+BAQLaVa requires two databases (`Total size ~1.9GB`):
 
 1) a bowtie2-formatted nucleotide sequence database (`~1.6GB`) and
-  
-
 2) a DIAMOND-formatted protein sequence database (`~0.3GB`).
 
-These databases are large so you may want to specify a storage location for them outside of the default install path:
-
-  
-Download and install the required BAQLaVa databases with:
+Download and install them with:
 ```
 baqlava_database --download database baqlava-db /path/to/install_database
 ```
-This also updates the BAQLaVa config file (`baqlava/configs/baqlava.cfg` in the install) so that `nucleotide_db` and `translated_db` point to the downloaded databases, and BAQLaVa uses them by default. Add `--update-config no` to leave the config file unchanged. If the config file is not writable (e.g. a shared install), the download still completes and the `--nucdb` / `--protdb` options to use are printed instead.
+After the download, `baqlava_database` asks whether to update the BAQLaVa config file (`baqlava/configs/baqlava.cfg` in the install) so that `nucleotide_db` and `translated_db` point to the downloaded databases and BAQLaVa uses them by default instead of the demo databases. If you answer yes, the changes made to the config file are shown as a diff; if you answer no, the `--nucdb` / `--protdb` options to use the downloaded databases are printed instead. Use `--update-config yes` or `--update-config no` to skip the question (e.g. in scripts); without a terminal (e.g. in a batch job) the config file is updated. If the config file is not writable (e.g. a shared install), the download still completes and the `--nucdb` / `--protdb` options are printed.
 
-With this completed, your BAQLaVa install should be complete and you should be ready to process samples!
+#### Bacterial depletion databases (optional, needed unless running with `--bypass-bacterial-depletion`)
 
+By default BAQLaVa first removes bacterial reads with HUMAnN, which runs MetaPhlAn and then maps reads to the ChocoPhlAn pangenomes. This needs (`Total size ~42GB`):
+
+1) the full HUMAnN ChocoPhlAn nucleotide database (`v201901_v31`, `~16GB`):
+```
+humann_databases --download chocophlan full /path/to/humann_databases
+```
+2) the MetaPhlAn database `mpa_vJun23_CHOCOPhlAnSGB_202403` (`~26GB` once installed), the version HUMAnN 3.9 accepts:
+```
+metaphlan --install --index mpa_vJun23_CHOCOPhlAnSGB_202403 --bowtie2db /path/to/metaphlan_databases
+```
+The MetaPhlAn databases are also available at http://cmprod1.cibio.unitn.it/biobakery4/metaphlan_databases .
+
+HUMAnN's UniRef protein database is not needed by BAQLaVa.
+
+`humann_databases` updates the HUMAnN config to the ChocoPhlAn database. BAQLaVa always asks MetaPhlAn for `mpa_vJun23_CHOCOPhlAnSGB_202403` (`--metaphlan-index`), so MetaPhlAn does not download a newer database that HUMAnN 3.9 cannot use. If the MetaPhlAn database is not in MetaPhlAn's default folder, give the folder with `--metaphlan-db /path/to/metaphlan_databases`, or set it once in the BAQLaVa config (`metaphlan_db` in `[features]`). A ChocoPhlAn database other than the one HUMAnN is configured with can be given with `--chocophlan-db`.
+
+### Step 3: Run BAQLaVa
+
+With the full databases installed you are ready to process samples, see [Running BAQLaVa](#Running-BAQLaVa) below.
 
 
 ## Running BAQLaVa
@@ -136,6 +161,14 @@ Using the ```--bypass-bacterial-depletion``` flag will skip the first step of BA
 ```
 
 If a sample has already been profiled with MetaPhlAn previously and the bacteria present in a sample are therefore known, this flag can be used to speed up the bacterial depletion step. It will allow BAQLaVa to use the known profile to deplete bacterial reads rather than remapping entirely. Use the flag along with the path to a MetaPhlAn taxonomic profile. 
+
+```
+--metaphlan-index mpa_vJun23_CHOCOPhlAnSGB_202403
+--metaphlan-db /PATH/TO/metaphlan_databases
+--chocophlan-db /PATH/TO/chocophlan
+```
+
+These set the databases used in the bacterial depletion step (see Step 2b). `--metaphlan-index` is the MetaPhlAn database HUMAnN runs MetaPhlAn with (default `mpa_vJun23_CHOCOPhlAnSGB_202403`, the version HUMAnN 3.9 accepts), `--metaphlan-db` is the folder it is installed in (default: MetaPhlAn's own default folder), and `--chocophlan-db` is the ChocoPhlAn database folder (default: the one HUMAnN is configured with).
 
 
 ```
