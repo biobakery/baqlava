@@ -163,7 +163,33 @@ workflow.add_argument(
     action = 'store_true',
     default = config.get('features','remove_intermediate_output'))
 
+workflow.add_argument(
+    name = "metaphlan-index",
+    desc = "MetaPhlAn database (index) for HUMAnN to use in the bacterial depletion step. HUMAnN 3.9 needs a vJun23 database. [default: " + config.get('features','metaphlan_index') + "]",
+    default = config.get('features','metaphlan_index'))
+
+workflow.add_argument(
+    name = "metaphlan-db",
+    desc = "Folder holding the MetaPhlAn database (MetaPhlAn --bowtie2db) for the bacterial depletion step. [default: the MetaPhlAn default folder]",
+    default = config.get('features','metaphlan_db'))
+
 args = workflow.parse_args()
+
+def resolve_install_path(path):
+    """
+    Return a relative path that does not exist in the current folder
+    from the BAQLaVa install folder if it exists there (e.g. examples/demo.fq)
+    """
+    if path and not os.path.isabs(path) and not os.path.exists(path):
+        install_path = os.path.join(lib_dir, path)
+        if os.path.exists(install_path):
+            return install_path
+    return path
+
+args.input = resolve_install_path(args.input)
+args.nucdb = resolve_install_path(args.nucdb)
+args.protdb = resolve_install_path(args.protdb)
+
 
 ############ settings based on provided args:
 
@@ -222,6 +248,24 @@ def main():
     #logging.basicConfig(filename=log_file,format='%(asctime)s - %(name)s - %(levelname)s: %(message)s',
     #    level=getattr(logging,args.log_level), filemode='w', datefmt='%m/%d/%Y %I:%M:%S %p')
 
+
+    # warn if the demo databases installed with BAQLaVa are being used
+    demo_db_folder = os.path.join(lib_dir, "examples")
+    demo_dbs = [db for db in [args.nucdb, args.protdb]
+        if os.path.abspath(db).startswith(demo_db_folder + os.sep)]
+    if demo_dbs:
+        message = ("WARNING: Using the BAQLaVa demo databases (" + ", ".join(demo_dbs) + "). " +
+            "These are for testing the install only. To profile samples, download the full databases with: " +
+            "baqlava_database --download database baqlava-db <FOLDER>")
+        logger.warning(message)
+        print("\n" + message + "\n")
+
+    # MetaPhlAn database for HUMAnN to use in the bacterial depletion step
+    # (without --index, MetaPhlAn downloads its latest database, which HUMAnN 3.9 does not accept)
+    metaphlan_options = "-t rel_ab --index " + args.metaphlan_index
+    if args.metaphlan_db != 'False':
+        metaphlan_options += " --bowtie2db " + os.path.abspath(args.metaphlan_db)
+    metaphlan_option = "--metaphlan-options '" + metaphlan_options + "' "
 
     # use a custom ChocoPhlAn database for bacterial depletion if provided
     if args.chocophlan_db != 'False':
@@ -328,7 +372,7 @@ def main():
         # PROCEED WITHOUT METAPHLAN TAXONOMIC PROFILE
 
             workflow.add_task(
-                "humann --input [depends[0]] --output [args[0]] --bypass-translated-search --threads [threads] " + chocophlan_option,
+                "humann --input [depends[0]] --output [args[0]] --bypass-translated-search --threads [threads] " + metaphlan_option + chocophlan_option,
                 depends = [args.input],
                 args = [tempdir],
                 targets = [tempdir + "/" + file_base + "_humann_temp/" + file_base + "_bowtie2_unaligned.fa"],
@@ -339,7 +383,7 @@ def main():
         # USE A METAPHLAN TAXONOMIC PROFILE TO AID BACTERIAL DEPLETION
 
             workflow.add_task(
-                "humann --input [depends[0]] --output [args[0]] --bypass-translated-search --threads [threads] --taxonomic-profile [depends[1]] " + chocophlan_option,
+                "humann --input [depends[0]] --output [args[0]] --bypass-translated-search --threads [threads] --taxonomic-profile [depends[1]] " + metaphlan_option + chocophlan_option,
                 depends = [args.input, args.taxonomic_profile],
                 args = [tempdir],
                 targets = [tempdir + "/" + file_base + "_humann_temp/" + file_base + "_bowtie2_unaligned.fa"],

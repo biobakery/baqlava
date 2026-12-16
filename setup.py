@@ -259,8 +259,10 @@ class Install(_install):
 		
         _install.run(self)
         print("----------------------------------------------------------")
-        print("Install BAQLaVa database here: "+ os.path.join(self.install_lib,"baqlava"))
-        print("USE COMMAND: baqlava_database --download database baqlava-db "+ os.path.join(self.install_lib,"baqlava"))
+        print("Test the install with the demo databases:")
+        print("  baqlava -i examples/demo.fq -o demo_output --bypass-bacterial-depletion")
+        print("Then download the full BAQLaVa databases (this also updates the config):")
+        print("  baqlava_database --download database baqlava-db /path/to/install_database")
         print("----------------------------------------------------------")
 
 setuptools.setup(
