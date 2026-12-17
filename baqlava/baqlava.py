@@ -159,7 +159,7 @@ workflow.add_argument(
 
 workflow.add_argument(
     name = "metaphlan-index",
-    desc = "MetaPhlAn database (index) for HUMAnN to use in the bacterial depletion step. HUMAnN 3.9 needs a vJun23 database. [default: " + config.get('features','metaphlan_index') + "]",
+    desc = "MetaPhlAn database (index) for HUMAnN to use in the bacterial depletion step, e.g. mpa_vJun23_CHOCOPhlAnSGB_202403. [default: MetaPhlAn's default database]",
     default = config.get('features','metaphlan_index'))
 
 workflow.add_argument(
@@ -232,9 +232,10 @@ def main():
         logger.warning(message)
         print("\n" + message + "\n")
 
-    # MetaPhlAn database for HUMAnN to use in the bacterial depletion step
-    # (without --index, MetaPhlAn downloads its latest database, which HUMAnN 3.9 does not accept)
-    metaphlan_options = "-t rel_ab --index " + args.metaphlan_index
+    # MetaPhlAn database for HUMAnN to use in the bacterial depletion step (default: MetaPhlAn's own default)
+    metaphlan_options = "-t rel_ab"
+    if args.metaphlan_index != 'False':
+        metaphlan_options += " --index " + args.metaphlan_index
     if args.metaphlan_db != 'False':
         metaphlan_options += " --bowtie2db " + os.path.abspath(args.metaphlan_db)
     metaphlan_option = "--metaphlan-options '" + metaphlan_options + "' "
