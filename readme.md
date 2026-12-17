@@ -26,7 +26,7 @@ Bioinformatic Application of Quantification and Labeling of Viral Taxonomy (BAQL
 ## Requirements:
 
 - HUMAnN>=4.0 (H4) ([User manual for installation instructions](https://github.com/biobakery/humann))
-- MetaPhlAn 4 with the `mpa_vOct22_CHOCOPhlAnSGB_202403` database (only for bacterial depletion, see Step 2b)
+- MetaPhlAn 4 with a database your HUMAnN version accepts (only for bacterial depletion, see Step 2b). **HUMAnN 4 accepts only the vOct22 MetaPhlAn database (`mpa_vOct22_CHOCOPhlAnSGB_202403`)**; it stops with "The MetaPhlAn taxonomic profile provided was not generated with the database version vOct22_CHOCOPhlAnSGB_202403" for any other database, e.g. vJun23 or MetaPhlAn's current default vJan26.
 - AnADAMA2>=0.10.0 ([User manual for installation instructions](https://github.com/biobakery/anadama2))
 - Python>=3.10
 
@@ -59,6 +59,8 @@ baqlava -i examples/demo.fq -o demo_output --bypass-bacterial-depletion
 ```
 `examples/demo.fq` is found in the BAQLaVa install, so this command works from any folder. Bacterial depletion is skipped, so no MetaPhlAn or ChocoPhlAn database is needed. The test should take no longer than a couple of minutes.
 
+> **Note:** BAQLaVa runs bacterial depletion by default. Until the bacterial depletion databases are installed (Step 2b: the ChocoPhlAn database and, for HUMAnN 4, the MetaPhlAn `mpa_vOct22_CHOCOPhlAnSGB_202403` database, tens of GB, which take a while to download and install), every run needs `--bypass-bacterial-depletion`.
+
 After the full databases are downloaded (Step 2b), the demo databases can still be used to test the install by naming them:
 ```
 baqlava -i examples/demo.fq -o demo_output --nucdb examples/BAQLaVa.V0.5.nucleotide/ --protdb examples/BAQLaVa.V0.5.protein/ --bypass-bacterial-depletion
@@ -82,13 +84,22 @@ After the download, `baqlava_database` asks whether to update the BAQLaVa config
 
 #### Bacterial depletion databases (optional, needed unless running with `--bypass-bacterial-depletion`)
 
-By default BAQLaVa first removes bacterial reads with HUMAnN, which runs MetaPhlAn and then maps reads to the ChocoPhlAn pangenomes. This needs:
+By default BAQLaVa first removes bacterial reads with HUMAnN, which runs MetaPhlAn and then maps reads to the ChocoPhlAn pangenomes. This needs (the downloads take a while):
+
+> **HUMAnN 4 requires the MetaPhlAn vOct22 database (`mpa_vOct22_CHOCOPhlAnSGB_202403`).** Install it (2 below) before running BAQLaVa without `--bypass-bacterial-depletion`; with any other MetaPhlAn database HUMAnN 4 stops in the bacterial depletion step.
 
 1) the full HUMAnN 4 ChocoPhlAn nucleotide database (`v4_alpha`):
 ```
 humann_databases --download chocophlan full /path/to/humann_databases
 ```
-2) the MetaPhlAn database `mpa_vOct22_CHOCOPhlAnSGB_202403`, the version HUMAnN 4 accepts:
+2) a MetaPhlAn database that your HUMAnN version accepts. HUMAnN checks the database name in the MetaPhlAn profile, and each HUMAnN release accepts one MetaPhlAn 4 database:
+
+| HUMAnN | MetaPhlAn 4 database accepted |
+|---|---|
+| 3.9 (BAQLaVa v1.0 / v1.1) | `mpa_vJun23_CHOCOPhlAnSGB_*` |
+| 4.0 alpha (BAQLaVa v1.2) | `mpa_vOct22_CHOCOPhlAnSGB_202403` |
+
+For HUMAnN 4 (BAQLaVa v1.2) install the vOct22 database:
 ```
 metaphlan --install --index mpa_vOct22_CHOCOPhlAnSGB_202403 --bowtie2db /path/to/metaphlan_databases
 ```
@@ -96,11 +107,20 @@ The MetaPhlAn databases are also available at http://cmprod1.cibio.unitn.it/biob
 
 HUMAnN's UniRef protein database is not needed by BAQLaVa.
 
-`humann_databases` updates the HUMAnN config to the ChocoPhlAn database. BAQLaVa always asks MetaPhlAn for `mpa_vOct22_CHOCOPhlAnSGB_202403` (`--metaphlan-index`), so MetaPhlAn does not download a newer database that HUMAnN 4 cannot use. If the MetaPhlAn database is not in MetaPhlAn's default folder, give the folder with `--metaphlan-db /path/to/metaphlan_databases`, or set it once in the BAQLaVa config (`metaphlan_db` in `[features]`). A ChocoPhlAn database other than the one HUMAnN is configured with can be given with `--chocophlan-db`.
+`humann_databases` updates the HUMAnN config to the ChocoPhlAn database. By default MetaPhlAn runs with its own default database: the one named in the `mpa_latest` file of its database folder, which `metaphlan --install --index ...` sets to the installed database. If MetaPhlAn's default database is not one your HUMAnN version accepts (with HUMAnN 4, anything but vOct22, such as the newest MetaPhlAn database on the server), HUMAnN stops in the bacterial depletion step. To choose the database, give `--metaphlan-index` (e.g. `--metaphlan-index mpa_vOct22_CHOCOPhlAnSGB_202403`) or set it once in the BAQLaVa config (`metaphlan_index` in `[features]`). If the MetaPhlAn database is not in MetaPhlAn's default folder, give the folder with `--metaphlan-db /path/to/metaphlan_databases`, or set it once in the BAQLaVa config (`metaphlan_db` in `[features]`). A ChocoPhlAn database other than the one HUMAnN is configured with can be given with `--chocophlan-db`.
 
 ### Step 3: Run BAQLaVa
 
-With the full databases installed you are ready to process samples, see [Running BAQLaVa](#Running-BAQLaVa) below.
+With the BAQLaVa databases installed you are ready to process samples, see [Running BAQLaVa](#Running-BAQLaVa) below:
+
+- with bacterial depletion (default; needs the ChocoPhlAn and MetaPhlAn vOct22 databases from Step 2b):
+```
+baqlava -i <FILE> -o <OUTPUT_DIRECTORY>
+```
+- without bacterial depletion (needs only the BAQLaVa databases):
+```
+baqlava -i <FILE> -o <OUTPUT_DIRECTORY> --bypass-bacterial-depletion
+```
 
 ## Running BAQLaVa
 
@@ -152,7 +172,7 @@ If a sample has already been profiled with MetaPhlAn previously and the bacteria
 --chocophlan-db /PATH/TO/chocophlan
 ```
 
-These set the databases used in the bacterial depletion step (see Step 2b). `--metaphlan-index` is the MetaPhlAn database HUMAnN runs MetaPhlAn with (default `mpa_vOct22_CHOCOPhlAnSGB_202403`, the version HUMAnN 4 accepts), `--metaphlan-db` is the folder it is installed in (default: MetaPhlAn's own default folder), and `--chocophlan-db` is the ChocoPhlAn database folder (default: the one HUMAnN is configured with).
+These set the databases used in the bacterial depletion step (see Step 2b). `--metaphlan-index` is the MetaPhlAn database HUMAnN runs MetaPhlAn with (default: MetaPhlAn's default database; HUMAnN 4 needs `mpa_vOct22_CHOCOPhlAnSGB_202403`, see Step 2b), `--metaphlan-db` is the folder it is installed in (default: MetaPhlAn's own default folder), and `--chocophlan-db` is the ChocoPhlAn database folder (default: the one HUMAnN is configured with).
 
 
 ```
