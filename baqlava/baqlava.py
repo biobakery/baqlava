@@ -203,11 +203,13 @@ def main():
     os.system("mkdir " + tempdir)
     os.system("mkdir " + baq_dir)
 
+    log_file = os.path.join(output_dir, file_base + "_baqlava.log")
     logging.basicConfig(
-     filename='log_file_name.log',
+     filename=log_file,
      level=logging.INFO,
      format= '[%(asctime)s] {%(pathname)s:%(lineno)d} %(levelname)s - %(message)s',
-     datefmt='%H:%M:%S')
+     datefmt='%H:%M:%S',
+     force=True)
 
     # set the name of the log file
     #log_file=os.path.join(output_dir,config.file_basename+"_0.log")
