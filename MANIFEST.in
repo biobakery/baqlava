@@ -6,4 +6,6 @@ recursive-include baqlava/configs *
 recursive-include baqlava/utility_files *
 recursive-include baqlava/utility_scripts *
 recursive-include baqlava/data/ *
-recursive-include baqlava/data/ *
+include examples/demo.fq
+recursive-include examples/BAQLaVa.V0.5.nucleotide *
+recursive-include examples/BAQLaVa.V0.5.protein *

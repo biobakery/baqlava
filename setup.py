@@ -22,7 +22,7 @@ config_file=os.path.join(install_folder,"baqlava","configs","baqlava.cfg")
 config.read(config_file)
 setup_directory = os.path.abspath(os.path.dirname(__file__))
 
-VERSION = config.get("metadata","version",fallback="1.1.0")
+VERSION = config.get("metadata","version",fallback="1.1.1")
 AUTHOR = "BAQLaVa Development Team"
 MAINTAINER = "Jordan Jensen"
 MAINTAINER_EMAIL = "jordanjensen@g.harvard.edu"
@@ -259,8 +259,10 @@ class Install(_install):
 		
         _install.run(self)
         print("----------------------------------------------------------")
-        print("Install BAQLaVa database here: "+ os.path.join(self.install_lib,"baqlava"))
-        print("USE COMMAND: baqlava_database --download database baqlava-db "+ os.path.join(self.install_lib,"baqlava"))
+        print("Test the install with the demo databases:")
+        print("  baqlava -i examples/demo.fq -o demo_output --bypass-bacterial-depletion")
+        print("Then download the full BAQLaVa databases (this also updates the config):")
+        print("  baqlava_database --download database baqlava-db /path/to/install_database")
         print("----------------------------------------------------------")
 
 setuptools.setup(
@@ -285,7 +287,10 @@ setuptools.setup(
 		"Topic :: Scientific/Engineering :: Bio-Informatics"
 	],
 	#install_requires=['anadama2>=0.7.4'],
-	packages=setuptools.find_packages(),
+	# the demo input and demo databases in examples/ are installed with the package
+	# as baqlava/examples so an install can be tested without the repository (the HMP2 tutorial files are not)
+	packages=setuptools.find_packages() + ['baqlava.examples'],
+	package_dir={'baqlava.examples': 'examples'},
 	cmdclass={'install': Install},
 	entry_points={
 		'console_scripts': [
@@ -300,6 +305,11 @@ setuptools.setup(
 			'utility_scripts/*',
 			'data/BAQLaVa.V0.5.nucleotide/*',
 			'data/BAQLaVa.V0.5.protein/*',
+		],
+		'baqlava.examples': [
+			'demo.fq',
+			'BAQLaVa.V0.5.nucleotide/*',
+			'BAQLaVa.V0.5.protein/*',
 		]},
 		include_package_data=True, 
 	zip_safe=False

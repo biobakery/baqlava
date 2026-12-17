@@ -3,7 +3,7 @@
 """
 download_db.py
 
-Helper script to download databases for the knead_data.py pipeline
+Helper script to download databases for BAQLaVa
 Requires an internet connection and Python v3.10+.
 """
 
@@ -18,6 +18,7 @@ except ImportError:
 import os
 import tarfile
 import time
+import difflib
 
 # try to import urllib.request.urlretrieve for python3
 try:
@@ -132,12 +133,125 @@ def download_database(database, build, location, database_location):
         
     return location
 
+def find_database_folder(location, extensions):
+    """
+    Return the folder under location holding files with one of the extensions
+    (the first one found, searching top-down), or None.
+    """
+
+    for root, dirs, files in os.walk(location):
+        dirs.sort()
+        if any(name.endswith(extensions) for name in files):
+            return root
+    return None
+
+def update_config(config_file, section, settings, write=True):
+    """
+    Set the keys in one section of the config file to new values,
+    keeping all other lines (including comments) as they are.
+    Return the lines before and after the change (written only if write is True).
+    """
+
+    with open(config_file) as file_handle:
+        lines = file_handle.readlines()
+    original_lines = list(lines)
+
+    current_section = None
+    updated = set()
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            current_section = stripped[1:-1]
+        elif current_section == section and "=" in stripped and not stripped.startswith(("#",";")):
+            key = stripped.split("=",1)[0].strip()
+            if key in settings:
+                lines[index] = key + " = " + settings[key] + "\n"
+                updated.add(key)
+
+    missing = set(settings) - updated
+    if missing:
+        raise ValueError("Unable to find " + ", ".join(sorted(missing)) +
+            " in section [" + section + "] of " + config_file)
+
+    if write:
+        with open(config_file, "w") as file_handle:
+            file_handle.writelines(lines)
+
+    return original_lines, lines
+
+def ask_yes_no(question, default=True):
+    """
+    Ask a yes/no question on the terminal and return the answer.
+    Without a terminal (e.g. a batch job) return the default without asking.
+    """
+
+    if not sys.stdin.isatty():
+        return default
+    prompt = " [Y/n] " if default else " [y/N] "
+    while True:
+        try:
+            answer = input(question + prompt).strip().lower()
+        except EOFError:
+            return default
+        if not answer:
+            return default
+        if answer in ("y", "yes"):
+            return True
+        if answer in ("n", "no"):
+            return False
+        print("Please answer yes or no.")
+
+def update_database_config(location, ask=False):
+    """
+    Point the BAQLaVa config at the nucleotide (bowtie2) and
+    translated (DIAMOND) databases installed in location.
+    If ask is set, ask on the terminal before changing the config file.
+    Print the changes made to the config file as a diff.
+    """
+
+    config_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "configs", "baqlava.cfg")
+
+    nucleotide_db = find_database_folder(location, (".bt2", ".bt2l"))
+    translated_db = find_database_folder(location, (".dmnd",))
+    if not nucleotide_db or not translated_db:
+        sys.exit("CRITICAL ERROR: Unable to find the nucleotide (.bt2) and translated (.dmnd)" +
+            " databases in " + location + " to update the config file.")
+
+    settings = {"nucleotide_db" : nucleotide_db, "translated_db" : translated_db}
+    use_options = ("To use these databases, run baqlava with:\n  --nucdb " +
+        nucleotide_db + " --protdb " + translated_db)
+
+    if ask:
+        print("\nThe BAQLaVa config file sets the databases BAQLaVa uses by default: " + config_file)
+        print("Downloaded databases:\n  nucleotide_db = " + nucleotide_db + "\n  translated_db = " + translated_db)
+        if not ask_yes_no("Update the BAQLaVa config file to use these databases?"):
+            print("BAQLaVa config file not changed.\n" + use_options)
+            return
+
+    try:
+        original_lines, new_lines = update_config(config_file, "database", settings)
+    except (EnvironmentError, ValueError) as error:
+        print("WARNING: Unable to update the BAQLaVa config file " + config_file + " (" + str(error) + ")")
+        print(use_options)
+        return
+
+    diff = list(difflib.unified_diff(original_lines, new_lines,
+        fromfile=config_file + " (before)", tofile=config_file + " (after)"))
+    if diff:
+        print("BAQLaVa config file updated: " + config_file)
+        print("Changes to the config file:")
+        sys.stdout.writelines(diff)
+        if not diff[-1].endswith("\n"):
+            print()
+    else:
+        print("The BAQLaVa config file already uses these databases, no changes made: " + config_file)
+
 def parse_arguments(args):
-    """ 
+    """
     Parse the arguments from the user
     """
     parser = argparse.ArgumentParser(
-        description= "KneadData Databases\n",
+        description= "BAQLaVa Databases\n",
         formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument(
         "--available", 
@@ -151,7 +265,13 @@ def parse_arguments(args):
     parser.add_argument(
         "--database-location",
         help="location (local or remote) to pull the database")
-    
+    parser.add_argument(
+        "--update-config",
+        default="ask",
+        choices=["ask","yes","no"],
+        help="update the BAQLaVa config file to use the downloaded databases\n" +
+            "ask: ask after the download (without a terminal, e.g. in a batch job, update it)\n[DEFAULT: ask]")
+
     return parser.parse_args()
 
 def main():
@@ -173,10 +293,13 @@ def main():
                 sys.exit("CRITICAL ERROR: Unable to create directory: " + location)
         
         install_location=download_database(database,build,location,args.database_location)
-    
+
+        if args.update_config != "no":
+            update_database_config(install_location, ask=(args.update_config == "ask"))
+
     if args.available or not args.download:
         # print the available databases
-        print("KneadData Databases ( database : build = location )")
+        print("BAQLaVa Databases ( database : build = location )")
         for database in current_downloads:
             for build, location in current_downloads[database].items():
                 print(database+" : "+build+" = "+location)
