@@ -79,6 +79,7 @@ except (ValueError, IndexError, NameError):
 	sys.exit("CRITICAL ERROR: Unable to call setuptools version. Please upgrade setuptools.")
 
 from setuptools.command.install import install as _install
+from setuptools.command.build_py import build_py as _build_py
 
 
 # try to import urllib.request.urlretrieve for python3
@@ -229,6 +230,22 @@ def install_databases(final_install_folder, mac_os, replace_install=None):
 		print("Installed baqlava database at "+setup_directory)
         
 
+class BuildPy(_build_py):
+    """
+    Custom setuptools build_py command: when installing from a git clone
+    (pip install . in the clone), record the clone folder in the installed package
+    so baqlava_database can also update the config file in the clone.
+    """
+    def run(self):
+        _build_py.run(self)
+        if os.path.exists(os.path.join(setup_directory, ".git")):
+            record = os.path.join(self.build_lib, "baqlava", "configs", "source_folder.txt")
+            try:
+                with open(record, "w") as file_handle:
+                    file_handle.write(setup_directory + "\n")
+            except EnvironmentError:
+                print("WARNING: Unable to record the BAQLaVa source folder in " + record)
+
 class Install(_install):
     """
     Custom setuptools install command
@@ -291,7 +308,7 @@ setuptools.setup(
 	# as baqlava/examples so an install can be tested without the repository (the HMP2 tutorial files are not)
 	packages=setuptools.find_packages() + ['baqlava.examples'],
 	package_dir={'baqlava.examples': 'examples'},
-	cmdclass={'install': Install},
+	cmdclass={'install': Install, 'build_py': BuildPy},
 	entry_points={
 		'console_scripts': [
 			'baqlava = baqlava.baqlava:main',

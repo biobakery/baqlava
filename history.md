@@ -7,6 +7,8 @@
 * After `baqlava_database --download`, BAQLaVa asks whether to update the config file to the downloaded databases and shows the config changes as a diff (`--update-config ask/yes/no`, default ask; without a terminal the config file is updated).
 * Added `--metaphlan-index` and `--metaphlan-db` to choose the MetaPhlAn database (and its folder) HUMAnN uses in the bacterial depletion step. By default MetaPhlAn's own default database is used, as before. The readme lists the MetaPhlAn databases each HUMAnN 3 release accepts (HUMAnN 3.9: vJun23).
 * Readme install steps reorganized: install, demo test, full databases (BAQLaVa required; ChocoPhlAn + MetaPhlAn only for bacterial depletion), run.
+* When BAQLaVa is installed from a git clone (`pip install .`), `baqlava_database` also updates the config file in the clone, with a note that BAQLaVa reads the installed copy.
+* Added targeted error messages for missing dependencies (AnADAMA2, python-leveldb, HUMAnN 3.9, MetaPhlAn, bowtie2, DIAMOND, BAQLaVa databases), each with how to install it or the option to skip the step.
 
 ## v1.1.1 10-29-2026
 * Fixed the pip/PyPI package version not being read from the config file (setup.py looked for it in the wrong folder).
