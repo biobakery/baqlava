@@ -21,6 +21,11 @@ THE SOFTWARE.
 import os
 import sys
 from glob import glob
+
+# exit with a targeted message if AnADAMA2 (or a module it needs) is missing
+from baqlava import check_dependencies
+check_dependencies.check_anadama2()
+
 from anadama2 import Workflow
 from anadama2.tracked import TrackedExecutable
 import tempfile
@@ -185,10 +190,26 @@ args.nucdb = resolve_install_path(args.nucdb)
 args.protdb = resolve_install_path(args.protdb)
 
 
+def is_set(value):
+    """ Return True for a flag set on the command line or set to True in the config file """
+    return value is True or str(value).strip().lower() == "true"
+
 def main():
     ############################
     # function to run workflow #
     ############################
+
+    # exit with a targeted message if a tool or database this run needs is missing
+    run_depletion = not is_set(args.bypass_bacterial_depletion)
+    check_dependencies.check_dependencies(
+        run_depletion = run_depletion,
+        run_metaphlan = run_depletion and args.taxonomic_profile == 'False',
+        run_nucleotide = not is_set(args.bypass_nucleotide_search),
+        run_translated = not is_set(args.bypass_translated_search),
+        nucleotide_db = args.nucdb,
+        translated_db = args.protdb,
+        humann_version = "3.9")
+
     file_base = args.input.split("/")[-1].split(".")[0]
     output_dir = args.output + "/"
     tempdir = args.output + "/" + file_base + "_temp/"
