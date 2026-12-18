@@ -179,6 +179,72 @@ def update_config(config_file, section, settings, write=True):
 
     return original_lines, lines
 
+# written in the installed package by setup.py when installed from a git clone
+SOURCE_FOLDER_RECORD = "source_folder.txt"
+# marks the note added to the config file in the git clone
+SOURCE_NOTE = "# NOTE: this is the config file in the BAQLaVa git clone, not the one BAQLaVa reads."
+
+def find_source_config(config_file):
+    """
+    Return the config file in the git clone BAQLaVa was installed from
+    (recorded by setup.py), or None if not installed from a git clone,
+    the clone was moved or removed, or it is the installed config itself (pip install -e).
+    """
+
+    try:
+        with open(os.path.join(os.path.dirname(config_file), SOURCE_FOLDER_RECORD)) as file_handle:
+            source_folder = file_handle.read().strip()
+    except EnvironmentError:
+        return None
+
+    source_config = os.path.join(source_folder, "baqlava", "configs", "baqlava.cfg")
+    if (not source_folder or not os.path.exists(os.path.join(source_folder, ".git"))
+        or not os.path.isfile(source_config)
+        or os.path.realpath(source_config) == os.path.realpath(config_file)):
+        return None
+    return source_config
+
+def add_source_note(lines, config_file):
+    """
+    Add (or refresh) the note at the top of the config file in the git clone
+    saying that BAQLaVa reads the installed config file instead.
+    """
+
+    note = [SOURCE_NOTE + "\n",
+        "# BAQLaVa reads the installed copy: " + config_file + "\n",
+        "# baqlava_database updates both copies; edit the installed copy to change other settings.\n"]
+    if lines and lines[0].startswith(SOURCE_NOTE):
+        lines = lines[len(note):]
+    return note + lines
+
+def write_config_changes(config_file, settings, source_of=None):
+    """
+    Point the [database] section of the config file at the new databases and print the changes.
+    If source_of is set, config_file is the copy in the git clone of the installed config source_of.
+    """
+
+    original_lines, new_lines = update_config(config_file, "database", settings, write=False)
+    if source_of:
+        new_lines = add_source_note(new_lines, source_of)
+
+    if new_lines == original_lines:
+        print("The BAQLaVa config file already uses these databases, no changes made: " + config_file)
+        return
+
+    with open(config_file, "w") as file_handle:
+        file_handle.writelines(new_lines)
+
+    if source_of:
+        print("Config file in the BAQLaVa git clone also updated (BAQLaVa does not read this copy): " + config_file)
+    else:
+        print("BAQLaVa config file updated: " + config_file)
+    print("Changes to the config file:")
+    diff = list(difflib.unified_diff(original_lines, new_lines,
+        fromfile=config_file + " (before)", tofile=config_file + " (after)"))
+    sys.stdout.writelines(diff)
+    if diff and not diff[-1].endswith("\n"):
+        print()
+
 def ask_yes_no(question, default=True):
     """
     Ask a yes/no question on the terminal and return the answer.
@@ -223,28 +289,29 @@ def update_database_config(location, ask=False):
 
     if ask:
         print("\nThe BAQLaVa config file sets the databases BAQLaVa uses by default: " + config_file)
+        source_config = find_source_config(config_file)
+        if source_config:
+            print("The copy in the BAQLaVa git clone you installed from will be updated too: " + source_config)
         print("Downloaded databases:\n  nucleotide_db = " + nucleotide_db + "\n  translated_db = " + translated_db)
         if not ask_yes_no("Update the BAQLaVa config file to use these databases?"):
             print("BAQLaVa config file not changed.\n" + use_options)
             return
 
     try:
-        original_lines, new_lines = update_config(config_file, "database", settings)
+        write_config_changes(config_file, settings)
     except (EnvironmentError, ValueError) as error:
         print("WARNING: Unable to update the BAQLaVa config file " + config_file + " (" + str(error) + ")")
         print(use_options)
         return
 
-    diff = list(difflib.unified_diff(original_lines, new_lines,
-        fromfile=config_file + " (before)", tofile=config_file + " (after)"))
-    if diff:
-        print("BAQLaVa config file updated: " + config_file)
-        print("Changes to the config file:")
-        sys.stdout.writelines(diff)
-        if not diff[-1].endswith("\n"):
-            print()
-    else:
-        print("The BAQLaVa config file already uses these databases, no changes made: " + config_file)
+    # keep the config file in the git clone BAQLaVa was installed from (if any) the same
+    source_config = find_source_config(config_file)
+    if source_config:
+        try:
+            write_config_changes(source_config, settings, source_of=config_file)
+        except (EnvironmentError, ValueError) as error:
+            print("WARNING: Unable to update the config file in the BAQLaVa git clone " +
+                source_config + " (" + str(error) + ")")
 
 def parse_arguments(args):
     """

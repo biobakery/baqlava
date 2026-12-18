@@ -23,6 +23,11 @@ import sys
 import re
 import subprocess
 from glob import glob
+
+# exit with a targeted message if AnADAMA2 (or a module it needs) is missing
+from baqlava import check_dependencies
+check_dependencies.check_anadama2()
+
 from anadama2 import Workflow
 from anadama2.tracked import TrackedExecutable
 import tempfile
@@ -339,6 +344,17 @@ def main():
     ############################
     # function to run workflow #
     ############################
+
+    # exit with a targeted message if a tool or database this run needs is missing
+    run_depletion = not args.bypass_bacterial_depletion and not args.humann_depleted_fasta
+    check_dependencies.check_dependencies(
+        run_depletion = run_depletion,
+        run_metaphlan = run_depletion and not args.taxonomic_profile,
+        run_nucleotide = not args.bypass_nucleotide_search,
+        run_translated = not args.bypass_translated_search,
+        nucleotide_db = args.nucdb,
+        translated_db = args.protdb,
+        humann_install = "HUMAnN 4, see https://github.com/biobakery/humann")
 
     # Confirm HUMAnN 4 (H4) is available before doing any work.
     humann_version = check_humann_version()
