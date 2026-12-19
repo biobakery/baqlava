@@ -3,7 +3,7 @@
 ## v1.1.2 12-15-2026
 * Installability fixes from v1.0.1; no change to profiling.
 * The log file is written to the output folder (`<OUTPUT>/<SAMPLE>_baqlava.log`) instead of `log_file_name.log` in the current folder.
-* The demo input and demo databases are installed with BAQLaVa, and BAQLaVa uses the demo databases until the full databases are downloaded. Test an install with `baqlava -i examples/demo.fq -o demo_output --bypass-bacterial-depletion` from any folder; relative `-i`/`--nucdb`/`--protdb` paths not found in the current folder are looked up in the install. A warning is printed when the demo databases are used.
+* Added `baqlava_database --download database demo <FOLDER>`, which downloads the demo input and demo databases (~52MB) and sets the config file to the demo databases, so an install can be tested with `baqlava -i <FOLDER>/demo.fq -o demo_output --bypass-bacterial-depletion`. The demo files are not installed with BAQLaVa, so the package stays under the PyPI file size limit. A warning is printed when the demo databases are used.
 * After `baqlava_database --download`, BAQLaVa asks whether to update the config file to the downloaded databases and shows the config changes as a diff (`--update-config ask/yes/no`, default ask; without a terminal the config file is updated).
 * Added `--metaphlan-index` and `--metaphlan-db` to choose the MetaPhlAn database (and its folder) HUMAnN uses in the bacterial depletion step. By default MetaPhlAn's own default database is used, as before. The readme lists the MetaPhlAn databases each HUMAnN 3 release accepts (HUMAnN 3.9: vJun23).
 * Readme install steps reorganized: install, demo test, full databases (BAQLaVa required; ChocoPhlAn + MetaPhlAn only for bacterial depletion), run.
