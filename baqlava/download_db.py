@@ -16,6 +16,7 @@ except ImportError:
     sys.exit("Please upgrade to Python version v3.10")
     
 import os
+import shutil
 import tarfile
 import time
 import difflib
@@ -32,8 +33,23 @@ current_downloads={
     "database" : {
         # database build type
         "baqlava-db" : "https://huttenhower.sph.harvard.edu/baqlava-db/databases.V0.5.tar.gz",
+        # demo input and demo databases, to test an install (not installed with BAQLaVa to keep the package small)
+        "demo" : "https://raw.githubusercontent.com/biobakery/baqlava/0417c8f22d9a9d4fa7863cb90615880d8dcd57a6/examples/",
     },
 }
+
+# the demo files (the "demo" build), from the examples folder of the BAQLaVa repository
+DEMO_INPUT = "demo.fq"
+DEMO_FILES = [
+    DEMO_INPUT,
+    "BAQLaVa.V0.5.nucleotide/BAQLaVa_demo_nucleotide_201901b.1.bt2",
+    "BAQLaVa.V0.5.nucleotide/BAQLaVa_demo_nucleotide_201901b.2.bt2",
+    "BAQLaVa.V0.5.nucleotide/BAQLaVa_demo_nucleotide_201901b.3.bt2",
+    "BAQLaVa.V0.5.nucleotide/BAQLaVa_demo_nucleotide_201901b.4.bt2",
+    "BAQLaVa.V0.5.nucleotide/BAQLaVa_demo_nucleotide_201901b.rev.1.bt2",
+    "BAQLaVa.V0.5.nucleotide/BAQLaVa_demo_nucleotide_201901b.rev.2.bt2",
+    "BAQLaVa.V0.5.protein/BAQLaVa_demo_translated_201901b.dmnd",
+]
 
 class ReportHook():
     def __init__(self):
@@ -101,11 +117,39 @@ def check_user_database(original, user):
     else:
         sys.exit("The user database selected does not match that expected: "+original.split("/")[-1])
 
+def download_demo(url, location, database_location=None):
+    """
+    Download the demo input and demo databases to location
+    (or copy them from database_location, e.g. the examples folder of a BAQLaVa git clone)
+    """
+
+    for name in DEMO_FILES:
+        target = os.path.join(location, name)
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            if database_location:
+                source = os.path.join(database_location, name)
+                if not os.path.isfile(source):
+                    sys.exit("CRITICAL ERROR: Unable to find the demo file: " + source)
+                shutil.copyfile(source, target)
+            else:
+                print("Download URL: " + url + name)
+                urlretrieve(url + name, target, reporthook=ReportHook().report)
+                print("")
+        except EnvironmentError as error:
+            sys.exit("CRITICAL ERROR: Unable to install the demo file " + target + " (" + str(error) + ")")
+
+    print("Demo input and demo databases installed: " + location + "\n")
+    return location
+
 def download_database(database, build, location, database_location):
     """
     Download and decompress the selected database
     """
     
+    if build == "demo" and database in current_downloads and build in current_downloads[database]:
+        return download_demo(current_downloads[database][build], location, database_location)
+
     if database in current_downloads:
         if build in current_downloads[database]:
             # download the database
@@ -295,14 +339,14 @@ def update_database_config(location, ask=False):
         print("Downloaded databases:\n  nucleotide_db = " + nucleotide_db + "\n  translated_db = " + translated_db)
         if not ask_yes_no("Update the BAQLaVa config file to use these databases?"):
             print("BAQLaVa config file not changed.\n" + use_options)
-            return
+            return False
 
     try:
         write_config_changes(config_file, settings)
     except (EnvironmentError, ValueError) as error:
         print("WARNING: Unable to update the BAQLaVa config file " + config_file + " (" + str(error) + ")")
         print(use_options)
-        return
+        return False
 
     # keep the config file in the git clone BAQLaVa was installed from (if any) the same
     source_config = find_source_config(config_file)
@@ -312,6 +356,8 @@ def update_database_config(location, ask=False):
         except (EnvironmentError, ValueError) as error:
             print("WARNING: Unable to update the config file in the BAQLaVa git clone " +
                 source_config + " (" + str(error) + ")")
+
+    return True
 
 def parse_arguments(args):
     """
@@ -331,7 +377,8 @@ def parse_arguments(args):
         help="download the selected database to the install location\n")
     parser.add_argument(
         "--database-location",
-        help="location (local or remote) to pull the database")
+        help="location (local or remote) to pull the database\n" +
+            "(for the demo build: a local folder holding the demo files, e.g. examples/ in a BAQLaVa git clone)")
     parser.add_argument(
         "--update-config",
         default="ask",
@@ -361,8 +408,16 @@ def main():
         
         install_location=download_database(database,build,location,args.database_location)
 
+        config_updated = False
         if args.update_config != "no":
-            update_database_config(install_location, ask=(args.update_config == "ask"))
+            config_updated = update_database_config(install_location, ask=(args.update_config == "ask"))
+
+        if build == "demo":
+            demo_command = "baqlava -i " + os.path.join(install_location, DEMO_INPUT) + " -o demo_output --bypass-bacterial-depletion"
+            if not config_updated:
+                demo_command += (" --nucdb " + find_database_folder(install_location, (".bt2", ".bt2l")) +
+                    " --protdb " + find_database_folder(install_location, (".dmnd",)))
+            print("\nTest the install with:\n  " + demo_command)
 
     if args.available or not args.download:
         # print the available databases

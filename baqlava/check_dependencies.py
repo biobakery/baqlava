@@ -14,6 +14,7 @@ import sys
 
 CONDA_INSTALL = "conda install -c conda-forge -c bioconda -c biobakery "
 DOWNLOAD_DATABASES = "baqlava_database --download database baqlava-db <FOLDER>"
+DOWNLOAD_DEMO = "baqlava_database --download database demo <FOLDER>"
 
 def check_anadama2():
     """
@@ -138,6 +139,7 @@ def check_dependencies(run_depletion, run_metaphlan, run_nucleotide, run_transla
             problems.append("The BAQLaVa " + name + " database folder " + folder +
                 (" has no " + files if os.path.isdir(folder) else " does not exist") +
                 ".\n    Download the BAQLaVa databases (this also updates the config) with: " + DOWNLOAD_DATABASES +
+                "\n    or, to test the install, the demo input and demo databases with: " + DOWNLOAD_DEMO +
                 "\n    or give the folder with: " + option + " <FOLDER>")
 
     if problems:
