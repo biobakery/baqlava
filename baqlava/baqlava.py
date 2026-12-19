@@ -193,21 +193,6 @@ workflow.add_argument(
 
 args = workflow.parse_args()
 
-def resolve_install_path(path):
-    """
-    Return a relative path that does not exist in the current folder
-    from the BAQLaVa install folder if it exists there (e.g. examples/demo.fq)
-    """
-    if path and not os.path.isabs(path) and not os.path.exists(path):
-        install_path = os.path.join(lib_dir, path)
-        if os.path.exists(install_path):
-            return install_path
-    return path
-
-args.input = resolve_install_path(args.input)
-args.nucdb = resolve_install_path(args.nucdb)
-args.protdb = resolve_install_path(args.protdb)
-
 ############ settings based on provided args:
 
 GENOME_FILTERS = {
@@ -394,10 +379,9 @@ def main():
     # Record versions of BAQLaVa, its sub-tools, and the databases in use.
     log_versions(humann_version)
 
-    # warn if the demo databases installed with BAQLaVa are being used
-    demo_db_folder = os.path.join(lib_dir, "examples")
+    # warn if the demo databases (baqlava_database --download database demo) are being used
     demo_dbs = [db for db in [args.nucdb, args.protdb]
-        if os.path.abspath(db).startswith(demo_db_folder + os.sep)]
+        if os.path.isdir(db) and any(name.startswith("BAQLaVa_demo_") for name in os.listdir(db))]
     if demo_dbs:
         message = ("WARNING: Using the BAQLaVa demo databases (" + ", ".join(demo_dbs) + "). " +
             "These are for testing the install only. To profile samples, download the full databases with: " +

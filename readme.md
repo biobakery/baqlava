@@ -38,7 +38,7 @@ Installing BAQLaVa takes three steps, plus an optional one:
 
 1. Install the software
 2. Install databases  
-   a. Demo databases, to test the install (installed with BAQLaVa, nothing to download)  
+   a. Demo input and demo databases, to test the install (one small download, `~52MB`)  
    b. Full databases, to profile samples (and, optionally, for bacterial depletion)
 3. Run BAQLaVa
 
@@ -53,17 +53,20 @@ pip install .
 
 ### Step 2a: Test the install with the demo databases
 
-A demo input file and small demo databases are installed with BAQLaVa (in the `examples` folder of the install), and BAQLaVa uses the demo databases until the full databases are downloaded. Test that the install works with:
+The demo input and the small demo databases are not installed with BAQLaVa (to keep the package small). Download them (`~52MB`) and test that the install works with these two commands:
 ```
-baqlava -i examples/demo.fq -o demo_output --bypass-bacterial-depletion
+baqlava_database --download database demo baqlava_demo
+baqlava -i baqlava_demo/demo.fq -o demo_output --bypass-bacterial-depletion
 ```
-`examples/demo.fq` is found in the BAQLaVa install, so this command works from any folder. Bacterial depletion is skipped, so no MetaPhlAn or ChocoPhlAn database is needed. The test should take no longer than a couple of minutes.
+The first command downloads `demo.fq` and the demo databases into the folder `baqlava_demo` (any folder name works) and then asks whether to update the BAQLaVa config file to use the demo databases: press Enter (yes), and the config changes are shown as a diff. BAQLaVa then uses the demo databases by default until the full databases are downloaded (Step 2b). Use `--update-config yes` to skip the question (e.g. in scripts); without a terminal (e.g. in a batch job) the config file is updated. If you answer no, or the config file is not writable (e.g. a shared install), the second command is printed with the `--nucdb` / `--protdb` options it needs.
+
+Bacterial depletion is skipped, so no MetaPhlAn or ChocoPhlAn database is needed. The test should take no longer than a couple of minutes. In a BAQLaVa git clone the demo files are already in the `examples` folder: `baqlava_database --download database demo baqlava_demo --database-location examples` copies them instead of downloading them.
 
 > **Note:** BAQLaVa runs bacterial depletion by default. Until the bacterial depletion databases are installed (Step 2b: the ChocoPhlAn database and, for HUMAnN 4, the MetaPhlAn `mpa_vOct22_CHOCOPhlAnSGB_202403` database, tens of GB, which take a while to download and install), every run needs `--bypass-bacterial-depletion`.
 
 After the full databases are downloaded (Step 2b), the demo databases can still be used to test the install by naming them:
 ```
-baqlava -i examples/demo.fq -o demo_output --nucdb examples/BAQLaVa.V0.5.nucleotide/ --protdb examples/BAQLaVa.V0.5.protein/ --bypass-bacterial-depletion
+baqlava -i baqlava_demo/demo.fq -o demo_output --nucdb baqlava_demo/BAQLaVa.V0.5.nucleotide/ --protdb baqlava_demo/BAQLaVa.V0.5.protein/ --bypass-bacterial-depletion
 ```
 BAQLaVa prints a warning whenever it runs with the demo databases. They are for testing the install only, not for profiling samples.
 
@@ -80,7 +83,7 @@ Download and install them with:
 ```
 baqlava_database --download database baqlava-db /path/to/install_database
 ```
-After the download, `baqlava_database` asks whether to update the BAQLaVa config file (`baqlava/configs/baqlava.cfg` in the install) so that `nucleotide_db` and `translated_db` point to the downloaded databases and BAQLaVa uses them by default instead of the demo databases. If you answer yes, the changes made to the config file are shown as a diff; if you answer no, the `--nucdb` / `--protdb` options to use the downloaded databases are printed instead. Use `--update-config yes` or `--update-config no` to skip the question (e.g. in scripts); without a terminal (e.g. in a batch job) the config file is updated. If the config file is not writable (e.g. a shared install), the download still completes and the `--nucdb` / `--protdb` options are printed.
+After the download, `baqlava_database` asks whether to update the BAQLaVa config file (`baqlava/configs/baqlava.cfg` in the install) so that `nucleotide_db` and `translated_db` point to the downloaded databases and BAQLaVa uses them by default (instead of the demo databases, if those were set in Step 2a). If you answer yes, the changes made to the config file are shown as a diff; if you answer no, the `--nucdb` / `--protdb` options to use the downloaded databases are printed instead. Use `--update-config yes` or `--update-config no` to skip the question (e.g. in scripts); without a terminal (e.g. in a batch job) the config file is updated. If the config file is not writable (e.g. a shared install), the download still completes and the `--nucdb` / `--protdb` options are printed.
 
 #### Bacterial depletion databases (optional, needed unless running with `--bypass-bacterial-depletion`)
 
