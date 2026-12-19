@@ -1,6 +1,6 @@
 
 # History #
-## v1.0.1 12-15-2026
+## v1.0.1 12-19-2026
 * Installability release for the v1.0 (manuscript) lineage; no change to profiling.
 * The log file is written to the output folder (`<OUTPUT>/<SAMPLE>_baqlava.log`) instead of `log_file_name.log` in the current folder.
 * The demo input and demo databases are installed with BAQLaVa, and BAQLaVa uses the demo databases until the full databases are downloaded. Test an install with `baqlava -i examples/demo.fq -o demo_output --bypass-bacterial-depletion` from any folder; relative `-i`/`--nucdb`/`--protdb` paths not found in the current folder are looked up in the install. A warning is printed when the demo databases are used.
